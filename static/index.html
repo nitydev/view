@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f14">
+  <title>PictureView - ローカル画像ビューアー</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <!-- 共通ヘッダー -->
+  <header id="app-header" class="app-header">
+    <button
+      id="menu-toggle-btn"
+      class="icon-btn"
+      type="button"
+      aria-label="メニューを開く"
+      aria-expanded="false"
+      aria-controls="nav-drawer"
+    >
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+    <div class="header-title-wrap">
+      <h1 id="header-title" class="header-title">作品一覧</h1>
+      <span id="header-subtitle" class="header-subtitle"></span>
+    </div>
+
+    <div id="header-actions" class="header-actions"></div>
+  </header>
+
+  <!-- ハンバーガーメニュー（ドロワー） -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <nav id="nav-drawer" class="nav-drawer" aria-label="メインナビゲーション" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>PictureView</span>
+      </div>
+      <button id="menu-close-btn" class="icon-btn" type="button" aria-label="メニューを閉じる">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <ul class="drawer-nav-list">
+      <li>
+        <button class="drawer-nav-item" type="button" data-route="works">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span>作品一覧</span>
+        </button>
+      </li>
+      <li>
+        <button class="drawer-nav-item" type="button" data-route="viewer">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <rect x="5" y="2" width="14" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M9 7h6M9 12h6M9 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>縦スクロールビューアー</span>
+        </button>
+      </li>
+      <li>
+        <button class="drawer-nav-item" type="button" data-route="editor">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span>画像編集（並び替え・追加）</span>
+        </button>
+      </li>
+    </ul>
+
+    <div class="drawer-footer">
+      <p class="drawer-hint">ローカルネットワーク専用ビューアー</p>
+    </div>
+  </nav>
+
+  <!-- メインコンテンツ -->
+  <main id="app-main" class="app-main">
+    <!-- ① 作品一覧画面 -->
+    <section id="view-works" class="view-section" hidden>
+      <div class="container">
+        <div class="section-toolbar">
+          <span id="works-count-label" class="muted-text">読み込み中...</span>
+          <button id="works-refresh-btn" class="btn btn-secondary btn-sm" type="button">再読み込み</button>
+        </div>
+        <div id="works-grid" class="works-grid" aria-live="polite"></div>
+        <div id="works-empty" class="empty-state" hidden>
+          <p class="empty-title">作品が見つかりません</p>
+          <p class="muted-text"><code>works/</code> フォルダ配下に作品ディレクトリと画像を配置してください。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 縦スクロールビューアー画面 -->
+    <section id="view-viewer" class="view-section view-viewer" hidden>
+      <div id="viewer-canvas" class="viewer-canvas" aria-live="polite"></div>
+      <div id="viewer-empty" class="empty-state" hidden>
+        <p class="empty-title">表示できる画像がありません</p>
+        <button id="viewer-empty-edit-btn" class="btn btn-primary" type="button">画像編集画面で追加する</button>
+      </div>
+
+      <!-- 下部フローティングHUD -->
+      <div id="viewer-hud" class="viewer-hud">
+        <button id="viewer-to-works-btn" class="hud-btn" type="button" title="作品一覧へ">一覧</button>
+        <div id="viewer-progress" class="viewer-progress" aria-live="polite">0 / 0</div>
+        <div class="hud-right-group">
+          <button id="viewer-to-top-btn" class="hud-btn" type="button" title="先頭へ戻る">先頭</button>
+          <button id="viewer-to-editor-btn" class="hud-btn hud-btn-accent" type="button" title="この作品を編集">編集</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ③ 画像編集画面 -->
+    <section id="view-editor" class="view-section" hidden>
+      <div class="container editor-container">
+        <div class="editor-panel">
+          <div class="form-row">
+            <label for="editor-work-select" class="form-label">対象作品</label>
+            <select id="editor-work-select" class="form-select"></select>
+          </div>
+          <div class="form-row">
+            <label for="editor-title-input" class="form-label">作品タイトル</label>
+            <input id="editor-title-input" class="form-input" type="text" placeholder="作品タイトル">
+          </div>
+        </div>
+
+        <div class="editor-panel upload-panel">
+          <div class="upload-header">
+            <div>
+              <h2 class="panel-title">画像を追加アップロード</h2>
+              <p class="muted-text">JPG / PNG / WebP / GIF（複数選択可）</p>
+            </div>
+            <label for="editor-upload-input" class="btn btn-primary upload-trigger">
+              画像を選択
+            </label>
+            <input
+              id="editor-upload-input"
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              hidden
+            >
+          </div>
+          <div id="editor-upload-status" class="upload-status" hidden></div>
+        </div>
+
+        <div class="editor-list-header">
+          <div>
+            <h2 class="panel-title">表示順の並び替え</h2>
+            <p class="muted-text">↑↓ボタン、またはドラッグで順番を変更できます</p>
+          </div>
+          <span id="editor-dirty-badge" class="dirty-badge" hidden>未保存の変更あり</span>
+        </div>
+
+        <ul id="editor-image-list" class="editor-image-list" aria-live="polite"></ul>
+
+        <div id="editor-empty" class="empty-state" hidden>
+          <p class="empty-title">この作品にはまだ画像がありません</p>
+          <p class="muted-text">上の「画像を選択」からアップロードしてください。</p>
+        </div>
+      </div>
+
+      <!-- 編集保存フッターバー -->
+      <div id="editor-save-bar" class="editor-save-bar">
+        <div class="container editor-save-bar-inner">
+          <button id="editor-reset-btn" class="btn btn-secondary" type="button" disabled>元に戻す</button>
+          <button id="editor-save-btn" class="btn btn-primary" type="button" disabled>変更を保存</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
