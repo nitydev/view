@@ -16,6 +16,7 @@ UID_NUM="$(id -u)"
 
 HOST="${HOST:-0.0.0.0}"
 PORT="${PORT:-8000}"
+AUTO_RELOAD="${AUTO_RELOAD:-1}"
 
 if [ ! -x "$PYTHON_BIN" ]; then
   echo "[Error] Python 仮想環境 (${PYTHON_BIN}) が見つかりません。"
@@ -27,27 +28,8 @@ if [ ! -x "$PYTHON_BIN" ]; then
   exit 1
 fi
 
-get_local_ip() {
-  local ip=""
-  ip="$(ipconfig getifaddr en0 2>/dev/null || true)"
-  if [ -z "$ip" ]; then
-    ip="$(ipconfig getifaddr en1 2>/dev/null || true)"
-  fi
-  if [ -z "$ip" ]; then
-    ip="$("$PYTHON_BIN" -c '
-import socket
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-try:
-    s.connect(("10.255.255.255", 1))
-    print(s.getsockname()[0])
-except Exception:
-    print("")
-finally:
-    s.close()
-' 2>/dev/null || true)"
-  fi
-  echo "$ip"
-}
+# shellcheck source=scripts/common.sh
+source "${SCRIPT_DIR}/scripts/common.sh"
 
 mkdir -p "$LAUNCH_AGENTS_DIR" "$LOG_DIR"
 
@@ -57,13 +39,13 @@ launchctl bootout "gui/${UID_NUM}/${LABEL}" 2>/dev/null \
   || true
 
 # Python 標準の plistlib で安全に LaunchAgent plist を生成
-"$PYTHON_BIN" - "$PLIST_PATH" "$LABEL" "$PYTHON_BIN" "$SCRIPT_DIR" "$LOG_DIR" "$HOST" "$PORT" <<'PYEOF'
+"$PYTHON_BIN" - "$PLIST_PATH" "$LABEL" "$PYTHON_BIN" "$SCRIPT_DIR" "$LOG_DIR" "$HOST" "$PORT" "$AUTO_RELOAD" <<'PYEOF'
 import os
 import plistlib
 import sys
 from pathlib import Path
 
-plist_path, label, python_bin, work_dir, log_dir, host, port = sys.argv[1:8]
+plist_path, label, python_bin, work_dir, log_dir, host, port, auto_reload = sys.argv[1:9]
 
 env_vars = {"PYTHONUNBUFFERED": "1"}
 for key in (
@@ -77,18 +59,24 @@ for key in (
     if val:
         env_vars[key] = val
 
+program_args = [
+    "/usr/bin/caffeinate",
+    "-i",
+    python_bin,
+    "-m",
+    "uvicorn",
+    "app.main:app",
+    "--host",
+    host,
+    "--port",
+    port,
+]
+if auto_reload not in ("0", "false", "False", "no", "NO"):
+    program_args.extend(["--reload", "--reload-dir", "app"])
+
 plist_data = {
     "Label": label,
-    "ProgramArguments": [
-        python_bin,
-        "-m",
-        "uvicorn",
-        "app.main:app",
-        "--host",
-        host,
-        "--port",
-        port,
-    ],
+    "ProgramArguments": program_args,
     "WorkingDirectory": work_dir,
     "EnvironmentVariables": env_vars,
     "RunAtLoad": True,
@@ -109,20 +97,13 @@ else
   launchctl load -w "$PLIST_PATH"
 fi
 
-LOCAL_IP="$(get_local_ip)"
-
 echo "============================================================"
 echo "  PictureView 常時起動サービスを登録・起動しました"
 echo "============================================================"
 echo "  サービス名           : ${LABEL}"
 echo "  設定ファイル         : ${PLIST_PATH}"
 echo "  ログ出力先           : ${LOG_DIR}/"
-echo "  このMacからアクセス  : http://127.0.0.1:${PORT}"
-if [ -n "$LOCAL_IP" ]; then
-  echo "  スマホ・タブレット用 : http://${LOCAL_IP}:${PORT}"
-else
-  echo "  スマホ・タブレット用 : http://<このMacのローカルIP>:${PORT}"
-fi
+print_access_urls "$PYTHON_BIN" "$PORT" "このMacからアクセス  "
 echo ""
 echo "  解除コマンド         : ./uninstall_service.sh"
 echo "============================================================"

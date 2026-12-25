@@ -2,27 +2,28 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, File, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
 
 from app.config import Settings, load_settings
+from app.errors import PictureViewError
 from app.middleware import IPAllowlistMiddleware
-from app.storage import (
-    get_work_detail,
-    list_works,
-    resolve_image_path,
-    save_uploaded_images,
-    update_work_order,
+from app.paths import resolve_image_path
+from app.schemas import (
+    HealthResponse,
+    UpdateOrderRequest,
+    UploadResponse,
+    WorkDetail,
+    WorkListResponse,
 )
+from app.uploads import save_uploaded_images
+from app.works import get_work_detail, list_works, update_work_order
 
 
-class UpdateOrderRequest(BaseModel):
-    """Payload for updating image display order and optional work title."""
-
-    order: list[str] = Field(default_factory=list)
-    title: str | None = None
+async def handle_app_error(_request: Request, exc: PictureViewError) -> JSONResponse:
+    """Report application errors in FastAPI's standard {"detail": ...} format."""
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -39,20 +40,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         IPAllowlistMiddleware,
         allowed_networks=runtime_settings.allowed_networks,
     )
+    fastapi_app.add_exception_handler(PictureViewError, handle_app_error)
 
-    @fastapi_app.get("/api/health")
+    @fastapi_app.get("/api/health", response_model=HealthResponse)
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @fastapi_app.get("/api/works")
+    @fastapi_app.get("/api/works", response_model=WorkListResponse)
     def api_list_works() -> dict[str, list[dict]]:
         return {"works": list_works(runtime_settings.works_dir)}
 
-    @fastapi_app.get("/api/works/{work_id}")
+    @fastapi_app.get("/api/works/{work_id}", response_model=WorkDetail)
     def api_get_work(work_id: str) -> dict:
         return get_work_detail(runtime_settings.works_dir, work_id)
 
-    @fastapi_app.put("/api/works/{work_id}/order")
+    @fastapi_app.put("/api/works/{work_id}/order", response_model=WorkDetail)
     def api_update_order(work_id: str, body: UpdateOrderRequest) -> dict:
         return update_work_order(
             runtime_settings.works_dir,
@@ -61,7 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             title=body.title,
         )
 
-    @fastapi_app.post("/api/works/{work_id}/upload")
+    @fastapi_app.post("/api/works/{work_id}/upload", response_model=UploadResponse)
     async def api_upload_images(
         work_id: str,
         files: list[UploadFile] = File(...),

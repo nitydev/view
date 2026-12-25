@@ -20,43 +20,13 @@ else
   exit 1
 fi
 
-get_local_ip() {
-  local ip=""
-  if command -v ipconfig >/dev/null 2>&1; then
-    ip="$(ipconfig getifaddr en0 2>/dev/null || true)"
-    if [ -z "$ip" ]; then
-      ip="$(ipconfig getifaddr en1 2>/dev/null || true)"
-    fi
-  fi
-
-  if [ -z "$ip" ]; then
-    ip="$("$PYTHON_BIN" -c '
-import socket
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-try:
-    s.connect(("10.255.255.255", 1))
-    print(s.getsockname()[0])
-except Exception:
-    print("")
-finally:
-    s.close()
-' 2>/dev/null || true)"
-  fi
-
-  echo "$ip"
-}
-
-LOCAL_IP="$(get_local_ip)"
+# shellcheck source=scripts/common.sh
+source "${SCRIPT_DIR}/scripts/common.sh"
 
 echo "============================================================"
 echo "  PictureView ローカルWeb画像ビューアー 起動"
 echo "============================================================"
-echo "  このPCからアクセス   : http://127.0.0.1:${PORT}"
-if [ -n "$LOCAL_IP" ]; then
-  echo "  スマホ・タブレット用 : http://${LOCAL_IP}:${PORT}"
-else
-  echo "  スマホ・タブレット用 : http://<このMacのローカルIP>:${PORT}"
-fi
+print_access_urls "$PYTHON_BIN" "$PORT" "このPCからアクセス   "
 echo "  停止方法             : Ctrl + C"
 echo "============================================================"
 echo ""

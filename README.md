@@ -26,18 +26,37 @@ MacBook Air などをローカルサーバーとして稼働させ、同一ネ�
 pictureview/
 ├── app/
 │   ├── main.py                # FastAPI アプリ本体・APIルーティング
+│   ├── schemas.py             # APIリクエスト・レスポンスのPydanticモデル
 │   ├── config.py              # 設定読み込み（環境変数 / config.json）
 │   ├── middleware.py          # IPアドレス制限ミドルウェア
-│   └── storage.py             # パストラバーサル対策・自然順ソート・meta.json同期
+│   ├── errors.py              # アプリ共通のエラー定義（HTTPステータスに対応）
+│   ├── paths.py               # パストラバーサル対策・対応画像形式・自然順ソート
+│   ├── metadata.py            # meta.json の読み書き・実ファイルとの同期
+│   ├── works.py               # 作品の一覧・詳細・並び順更新
+│   └── uploads.py             # アップロード画像の検証・保存
 ├── static/
 │   ├── index.html             # 3画面SPA（共通ハンバーガーメニュー）
 │   ├── styles.css             # モバイルファースト・ダークテーマCSS
-│   └── app.js                 # ルーティング・遅延読み込み・並び替え＆アップロード
+│   └── js/                    # ESモジュール（ビルド不要）
+│       ├── main.js            # エントリーポイント・画面切り替え
+│       ├── navigation.js      # ハッシュURLの生成・解析
+│       ├── store.js           # 画面間で共有する状態
+│       ├── api.js             # バックエンドAPI呼び出し
+│       ├── shell.js           # ヘッダー・メニュー・トースト通知
+│       ├── dom.js             # DOM生成ヘルパー・アイコン
+│       └── views/
+│           ├── works.js       # ① 作品一覧画面
+│           ├── viewer.js      # ② 縦スクロールビューアー画面
+│           ├── editor.js      # ③ 画像編集画面
+│           └── reorder.js     # ドラッグ／タッチでの並び替え
 ├── works/                     # 作品データルート（サブフォルダ = 1作品）
 ├── scripts/
+│   ├── common.sh              # 起動スクリプト共通ヘルパー（ローカルIP検出など）
 │   └── create_dummy_data.py   # 動作確認用サンプル作品生成スクリプト
 ├── tests/
-│   └── test_api.py            # API・セキュリティ自動テスト
+│   ├── test_api.py            # API・セキュリティ自動テスト
+│   └── test_storage_rules.py  # meta.json復旧・エラー応答・設定優先順位のテスト
+├── pyproject.toml             # pytest設定（pythonpathなど）
 ├── config.json.example        # 設定ファイルサンプル
 ├── requirements.txt           # Python 依存パッケージ
 ├── start.sh                   # macOS用ワンコマンド起動スクリプト
@@ -149,6 +168,8 @@ works/
     ├── 1.jpg
     └── 2.jpg
 ```
+
+`meta.json` を手で編集する場合の文字コードは UTF-8 を推奨します（BOM 付き UTF-8・UTF-16・Shift_JIS（CP932）も読み込めます）。読み取れない場合は、フォルダ名と自然順で作り直されます。
 
 ### 動作確認用ダミーデータの再生成
 
