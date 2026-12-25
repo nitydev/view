@@ -461,6 +461,17 @@ body.immersive-mode .app-header {
   -webkit-user-drag: none;
 }
 
+/* Landscape screens: fit each whole image below the header instead of filling the width */
+@media (orientation: landscape) {
+  .viewer-img {
+    --viewer-header-height: calc(var(--header-height) + env(safe-area-inset-top));
+    max-height: calc(100vh - var(--viewer-header-height));
+    /* svh stays constant while mobile browser bars show and hide */
+    max-height: calc(100svh - var(--viewer-header-height));
+    object-fit: contain;
+  }
+}
+
 .viewer-page-placeholder {
   position: absolute;
   inset: 0;
