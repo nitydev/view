@@ -6,3 +6,6 @@ config.json
 logs/
 .DS_Store
 Thumbs.db
+
+# 個人の画像を公開しないため除外（追跡済みのサンプル作品はそのまま残る）
+works/
